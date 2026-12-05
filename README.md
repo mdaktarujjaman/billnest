@@ -44,7 +44,6 @@ Working and tested locally:
 - **The POS keeps the form after a server error:** if the server rejects a sale (for example not enough stock), the customer, products, quantities, discount and payment lines come back filled in. A saved sale empties the form
 - **Split payments:** one bill can be paid with several methods (cash, card, bKash, Nagad, Rocket). Card and mobile payments require a reference. Non-cash payments can never exceed the bill, and the server enforces it
 - **Online payment discount rules:** an admin defines rules per payment method (flat or percent, optional maximum, minimum order, start and end date). When the whole bill is paid with one online method, the POS applies the best matching rule automatically and the server recalculates it independently. A manual discount always wins over a rule
-- Atomic invoice numbering and a transaction-safe invoice save. A failed save rolls back the invoice rows. Whether the invoice number counter rolls back with them is not confirmed yet, see *Verification status*
 - Sales List with filters (invoice number or customer, date range, status), pagination and a summary line. Invoice Detail with business header, payment lines and Print
 - **Sales Return (whole invoice):** restock, due adjustment, refund per original method, cash-only cashbook entry. Every return is recorded in `invoice_returns` and `invoice_return_items`, so a return has its own history, shown in a Returns table on the invoice detail page
 - Due Collection (customer level, FIFO against oldest invoices). It uses the same payment methods as the POS (cash, card, bKash, Nagad, Rocket), card and mobile need a reference, and every invoice a collection lands on gets its own `invoice_payments` row. Only cash enters the cashbook
@@ -56,6 +55,7 @@ Built but only partly checked:
 - **Partial (item-wise) return.** The invoice detail page has a return quantity per line, a Returned column and a Returns history table, backed by `ReturnService::process_partial_return`. It has never been run
 - **Suppliers, purchases and supplier payments.** Suppliers (with an opening balance), a purchase entry page with product search, live totals and split payments that adds stock, and a Pay form that settles what is owed to a supplier oldest purchase first. Checked against the database so far: a purchase without a supplier paid in full in cash, a purchase with a supplier paid partly in cash and bKash, and one cash payment to a supplier. The rejection cases, a mobile payment to a supplier and the opening balance part of a payment are still with QA. `StockService` was changed in the same work (it now throws when a write fails), and the sale and the whole-invoice return were checked against the database after that change
 - **Purchase List and purchase detail.** A list with filters, a summary line and pagination, and a detail page with the items, totals, payments and Print. The list, its summary figures and one detail page were checked against the database. The filters, pagination and printing are still with QA
+- **Invoice save transaction.** The invoice number is taken inside the sale transaction, so a failed sale is meant to roll back everything it wrote, the number included, and the stock row locks are held until the commit. The code problem was found and fixed, the failure case has not been run yet, see *Verification status*
 
 See *Verification status* for exactly what has and has not been seen.
 
@@ -79,8 +79,8 @@ A short list of what is still to be confirmed (some of it is handed to the QA te
 - Partial return: the screen and the logic are written but nothing has been run in the browser. The return quantity fields and button on a completed invoice (they do show on a completed invoice, but nothing was submitted), the proportional discount, the quantity limits and their error messages, the refund split across methods, finishing the remaining items after a partial return, the Partially returned label, and hiding the return column when printing are all unverified
 - Due Collection: the page loads, the payment method list and the Reference field show up, a card or mobile payment without a reference is rejected and saves nothing, and a cash collection of 100 was seen reducing the customer due, adding an invoice payment row and a cashbook entry. A bKash (or other non-cash) collection with a reference, which must not touch the cashbook, has not been run
 - Card, Nagad and Rocket methods have not been saved yet (only cash and bKash)
-- **`StockService` on the sales path:** after `StockService` was changed to throw on failed writes, a POS sale of one Hoodie paid in cash (invoice `26110028`) and its whole-invoice return were checked against the database. The sale lowered the stock by one and wrote a `sale` row in `stock_log`, a cash `in` row in the cashbook and a cash payment row on the invoice. The return raised the stock by one, wrote a negative `Refund` payment row, a cash `out` row in the cashbook and an `invoice_returns` row, and the invoice became Returned. The failure path (a stock write that fails and rolls the sale back) has not been run
-- **Invoice number rollback:** `NumberingService::get_next_invoice_number()` starts and commits its own transaction. If `InvoiceService` calls it inside its own transaction, the invoice number counter may not roll back with a failed sale. `InvoiceService.php` has not been read for this, so the statement that a failed save also rolls back the number is not confirmed
+- **`StockService` on the sales path:** after `StockService` was changed to throw on failed writes, a POS sale of one Hoodie paid in cash (invoice `26110028`) and its whole-invoice return were checked against the database. The sale lowered the stock by one and wrote a `sale` row in `stock_log`, a cash `in` row in the cashbook and a cash payment row on the invoice. The return raised the stock by one, wrote a negative `Refund` payment row, a cash `out` row in the cashbook and an `invoice_returns` row, and the invoice became Returned. The failure path (a stock write that fails and rolls the sale back) has not been run. These checks were made before the invoice save transaction fix described below, so they are to be repeated after it
+- **Invoice save transaction:** reading `InvoiceService` and `NumberingService` showed that the invoice number method started and committed its own transaction inside the sale transaction. MySQL commits the open transaction when a second one starts, so the writes after the number were saved one by one, a later failure could not roll them back, and the stock row locks were released early. Fixed: the number is now taken inside the sale transaction (the counter row lock is kept until the commit), `InvoiceRepository` (`create_invoice`, `create_item`, `update_status`, `apply_payment`) and `CustomerRepository::increment_due` throw when a write fails, and the change is on `main`. Not yet checked: a normal sale after the change, a sale whose last write fails (the invoice, items, stock, payments and the invoice counter must all stay unchanged), a sale with a customer due, and Due Collection and returns after the change
 - Suppliers, seen: the Suppliers page loads, its menu item sits after Customers, adding a supplier with an opening balance of 500 shows ৳500.00 in the list and in `current_payable`, and the Pay link appears while something is owed. Still to be confirmed: no Opening Balance field when editing, delete blocked while a balance is owed and soft delete at zero, an empty name, a negative opening balance
 - Purchases, seen: the Purchases page loads, picking a product fills the unit cost from its purchase price, line totals, Subtotal, Paid and Owed update live, the Reference field is disabled for cash and enabled for bKash, rows are added with **+ Add Item** and **+ Add Payment**, and a saved purchase shows its number and empties the form. Still to be confirmed: the stock figure in the dropdown, the yellow warnings, removing rows with ×, and the form coming back after an error (`Line 1: choose a product from the list.`)
 - Purchase save, seen in the database: a purchase without a supplier paid in full in cash (`P26110001`) and a purchase with a supplier, part paid in cash and bKash (`P26110002`: total 7000, paid 3000, due 4000). Stock went up for every line, `stock_log` got `purchase` rows, each product's `purchase_price` became the line's unit cost, one cashbook `out` row was written for the cash part only, the supplier's payable rose by the unpaid part and the purchase counter went up. Still to be confirmed: a part payment without a supplier (rejected), a non-cash payment without a reference, payments above the total, and an unchanged database after every rejection
@@ -251,8 +251,8 @@ Settings are stored in the `billnest_settings` option. A setting missing from an
 - **One admin page class + one repository (+ one service when there is business logic) per feature.** No large file sprawl.
 - **Service layer separates business logic from data access.** Repositories only run queries; services hold business rules (stock, invoice totals, numbering, returns, payments, purchases, discount rules); admin pages handle input and output.
 - **Server is the source of truth.** Prices, discounts, discount rules, stock, payment limits, return amounts, purchase totals and supplier balances are validated and calculated on the server. The browser only previews them.
-- **Transaction-safe writes.** Every multi-table write (invoice creation, return, due collection, purchase, supplier payment) runs inside `START TRANSACTION` / `COMMIT` / `ROLLBACK`. A repository write that fails throws, so the transaction rolls back instead of committing half of the work. `StockService` throws too when a stock update or its log row fails.
-- **Atomic numbering.** A counter table with row-level locking (`SELECT ... FOR UPDATE`) avoids race conditions on concurrent terminals. The invoice number method runs its own transaction, the purchase number method joins the caller's transaction.
+- **Transaction-safe writes.** Every multi-table write (invoice creation, return, due collection, purchase, supplier payment) runs inside `START TRANSACTION` / `COMMIT` / `ROLLBACK`. A repository write that fails throws, so the transaction rolls back instead of committing half of the work. `StockService` throws too when a stock update or its log row fails. The invoice, invoice payment, customer due, cashbook, purchase, supplier and product-price repositories are known to do this, `InvoiceReturnRepository` and `PaymentRepository` have not been checked. A transaction is never started inside another one, because a second `START TRANSACTION` commits the first.
+- **Atomic numbering.** A counter table with row-level locking (`SELECT ... FOR UPDATE`) avoids race conditions on concurrent terminals. Both number methods join the caller's transaction and must be called inside one, so a failed save gives its number back.
 - **Soft deletes.** Status flags over hard deletes, to preserve the audit trail.
 - **Security basics on every page.** Capability check, nonces on writes, sanitized input, escaped output, `$wpdb->prepare()` for user data. Read-only filters (like the Sales List and the Purchase List) use sanitized GET parameters and prepared queries, no nonce is needed.
 
@@ -328,7 +328,7 @@ Invoices created before split payments existed have no `invoice_payments` rows. 
 
 **Stock**
 - With *Allow negative stock* off, a sale that needs more than the available stock is rejected with `Not enough stock for "<product>". Available: X, requested: Y.` and nothing is saved
-- The check runs inside the invoice transaction. The product rows are locked with `SELECT ... FOR UPDATE`, in product id order, so two terminals cannot sell the same last piece, and a deadlock between them is avoided
+- The check runs inside the invoice transaction. The product rows are locked with `SELECT ... FOR UPDATE`, in product id order, and the locks are held until the commit (they used to be released when the invoice number was taken, which is fixed). This is meant to stop two terminals selling the same last piece and to avoid a deadlock between them, the two-terminal case itself has not been tested
 - Lines for the same product are added together before the check
 - With the setting on, the check is skipped and stock can go below zero
 - A product that is already below zero cannot be sold while the setting is off
@@ -418,10 +418,10 @@ All write routes require `current_user_can('manage_billnest')`, a nonce, and a `
 - [x] Product CRUD with categories, extended product fields, low-stock badge
 - [x] Customer CRUD, opening balance, due tracking
 
-### Phase 3: Core POS (done)
+### Phase 3: Core POS (done, one check still open)
 - [x] POS with multi-item sales and live totals
 - [x] Flat and percent discount
-- [x] Transaction-safe invoice save, atomic numbering
+- [ ] Transaction-safe invoice save, atomic numbering (a nested transaction broke it and was fixed in the code, the failure case is still to be run, see *Verification status*)
 - [x] Sales list, invoice detail, print
 - [x] Discount line on the invoice detail page
 - [x] "Allow negative stock" setting and stock check at sale
@@ -470,7 +470,9 @@ All write routes require `current_user_can('manage_billnest')`, a nonce, and a `
 ### Cleanup
 - [x] Rename `ProductsModule` to `AdminModule`
 - [x] Move the POS inline JavaScript to its own file
-- [ ] Read `InvoiceService.php` and confirm whether a failed sale also rolls back the invoice number counter
+- [x] Read `InvoiceService.php` and `NumberingService.php` (the nested transaction problem was found and fixed)
+- [ ] Run the failed-sale test (a trigger that makes the cashbook insert fail): nothing may be saved and the invoice counter must stay the same
+- [ ] Check that every repository write used inside a transaction throws when it fails (`InvoiceReturnRepository` and `PaymentRepository` have not been read for this)
 - [ ] Post/Redirect/Get on the POS form (the inputs are already kept after an error)
 - [ ] Fix the POS line total column on very narrow screens
 - [ ] Show the original Received and Due figures on returned invoices (Due is now 0 after a return, Received stays as it was)
@@ -502,7 +504,7 @@ All write routes require `current_user_can('manage_billnest')`, a nonce, and a `
 - There is no purchase return, and no purchase edit or cancel
 - Supplier payments are made at supplier level. A payment taken from the opening balance part has no purchase to point at, so it appears only in `supplier_payments`
 - The purchase page cannot be used without JavaScript, because its rows are built by `purchase.js`
-- The invoice number counter may not roll back with a failed sale, see *Verification status*. The purchase number does join the surrounding transaction
+- Two terminals selling the last piece at the same moment has not been tested, the protection relies on row locks held until the commit
 
 ## Development Process
 
@@ -550,4 +552,5 @@ Activate through WP Admin, Plugins, BillNest.
 - `StockService` now throws when a stock update, a product lookup or a stock log insert fails, so a failed write rolls the whole operation back (this also affects sales and returns). A sale and a whole-invoice return were checked against the database after this change
 - Paying suppliers: a Pay form on the Suppliers page, settling the oldest open purchases first and then the opening balance, with a payment history, a new `supplier_payments` table, a nullable `purchase_payments.supplier_payment_id` and cash-only cashbook entries (source `supplier_payment`)
 - Purchase List and purchase detail pages: filters (purchase number or supplier, date range, balance), pagination, a summary line, and a detail view with items, totals, payments (with the later supplier payments marked) and print
+- Invoice save: the invoice number is now taken inside the sale transaction (the old number method started and committed its own transaction, which ended the sale transaction early), and invoice, invoice item, invoice status, invoice payment and customer due writes now throw when they fail. The failure case is not yet checked, see *Verification status*
 - The purchase and supplier payment work is checked in the database for the main success cases only, the rejection cases are with QA, see *Verification status*
