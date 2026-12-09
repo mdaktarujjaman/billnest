@@ -21,7 +21,7 @@ class PaymentRepository
     {
         global $wpdb;
 
-        $wpdb->insert(
+        $inserted = $wpdb->insert(
             $this->table,
             [
                 'customer_id'  => $data['customer_id'],
@@ -35,7 +35,11 @@ class PaymentRepository
             ['%d', '%f', '%s', '%s', '%s', '%d', '%s']
         );
 
-        return $wpdb->insert_id;
+        if ($inserted === false) {
+            throw new \RuntimeException('Could not save the payment.');
+        }
+
+        return (int) $wpdb->insert_id;
     }
 
     public function get_recent(int $limit = 15): array
