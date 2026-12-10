@@ -82,6 +82,19 @@ class SettingsPage extends AdminPage
 
         echo '</table>';
 
+        echo '<h2>' . esc_html__('Data', 'billnest') . '</h2>';
+        echo '<table class="form-table">';
+
+        echo '<tr><th>' . esc_html__('Uninstall', 'billnest') . '</th>';
+        echo '<td><label for="delete_data_on_uninstall">';
+        echo '<input type="checkbox" name="delete_data_on_uninstall" id="delete_data_on_uninstall" value="1"' . checked($settings['delete_data_on_uninstall'], '1', false) . '> ';
+        echo esc_html__('Delete all BillNest data when the plugin is deleted', 'billnest');
+        echo '</label>';
+        echo '<p class="description">' . esc_html__('Off by default. When on, deleting the plugin from the Plugins screen permanently removes every BillNest table (invoices, purchases, stock history, cashbook and the rest) and its settings. This cannot be undone.', 'billnest') . '</p>';
+        echo '</td></tr>';
+
+        echo '</table>';
+
         submit_button(__('Save Settings', 'billnest'));
         echo '</form>';
         echo '</div>';

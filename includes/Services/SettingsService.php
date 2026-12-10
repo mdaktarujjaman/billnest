@@ -14,12 +14,13 @@ class SettingsService
     public function defaults(): array
     {
         return [
-            'business_name'        => get_bloginfo('name'),
-            'business_phone'       => '',
-            'business_address'     => '',
-            'currency_symbol'      => '$',
-            'currency_position'    => 'before',
-            'allow_negative_stock' => '0',
+            'business_name'            => get_bloginfo('name'),
+            'business_phone'           => '',
+            'business_address'         => '',
+            'currency_symbol'          => '$',
+            'currency_position'        => 'before',
+            'allow_negative_stock'     => '0',
+            'delete_data_on_uninstall' => '0',
         ];
     }
 
@@ -42,17 +43,23 @@ class SettingsService
         return $this->get('allow_negative_stock') === '1';
     }
 
+    public function delete_data_on_uninstall(): bool
+    {
+        return $this->get('delete_data_on_uninstall') === '1';
+    }
+
     public function save(array $data): void
     {
         $position = $data['currency_position'] ?? 'before';
 
         $clean = [
-            'business_name'        => sanitize_text_field($data['business_name'] ?? ''),
-            'business_phone'       => sanitize_text_field($data['business_phone'] ?? ''),
-            'business_address'     => sanitize_textarea_field($data['business_address'] ?? ''),
-            'currency_symbol'      => sanitize_text_field($data['currency_symbol'] ?? ''),
-            'currency_position'    => in_array($position, ['before', 'after'], true) ? $position : 'before',
-            'allow_negative_stock' => ! empty($data['allow_negative_stock']) ? '1' : '0',
+            'business_name'            => sanitize_text_field($data['business_name'] ?? ''),
+            'business_phone'           => sanitize_text_field($data['business_phone'] ?? ''),
+            'business_address'         => sanitize_textarea_field($data['business_address'] ?? ''),
+            'currency_symbol'          => sanitize_text_field($data['currency_symbol'] ?? ''),
+            'currency_position'        => in_array($position, ['before', 'after'], true) ? $position : 'before',
+            'allow_negative_stock'     => ! empty($data['allow_negative_stock']) ? '1' : '0',
+            'delete_data_on_uninstall' => ! empty($data['delete_data_on_uninstall']) ? '1' : '0',
         ];
 
         update_option(self::OPTION, $clean);
