@@ -51,6 +51,10 @@ class ReturnService
     {
         global $wpdb;
 
+        if (! current_user_can('manage_billnest')) {
+            throw new \RuntimeException('You do not have permission to process returns.');
+        }
+
         $wpdb->query('START TRANSACTION');
 
         try {

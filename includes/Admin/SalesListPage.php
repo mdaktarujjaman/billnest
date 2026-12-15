@@ -61,6 +61,10 @@ class SalesListPage extends AdminPage
             return;
         }
 
+        if (! current_user_can(self::ADMIN_CAPABILITY)) {
+            wp_die(esc_html__('You do not have permission to process returns.', 'billnest'));
+        }
+
         $invoice_id = absint($_POST['invoice_id'] ?? 0);
 
         check_admin_referer('billnest_process_return_' . $invoice_id, 'billnest_return_nonce');
@@ -368,7 +372,7 @@ class SalesListPage extends AdminPage
             }
         }
 
-        $can_return = $can_return && $invoice->status === 'completed';
+        $can_return = $can_return && $invoice->status === 'completed' && current_user_can(self::ADMIN_CAPABILITY);
 
         $status_label = ucfirst($invoice->status);
 
