@@ -42,7 +42,7 @@ class AdminMenu
         add_menu_page(
             __('BillNest', 'billnest'),
             __('BillNest', 'billnest'),
-            $first->get_capability(),
+            AdminPage::CASHIER_CAPABILITY,
             $first->get_slug(),
             [$first, 'render'],
             'dashicons-cart',

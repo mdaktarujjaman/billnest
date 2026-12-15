@@ -46,4 +46,7 @@ delete_option( 'billnest_db_version' );
 
 foreach ( wp_roles()->role_objects as $billnest_role ) {
 	$billnest_role->remove_cap( 'manage_billnest' );
+	$billnest_role->remove_cap( 'billnest_cashier' );
 }
+
+remove_role( 'billnest_cashier' );

@@ -23,6 +23,18 @@ class Activator
         $admin_role = get_role('administrator');
         if ($admin_role) {
             $admin_role->add_cap('manage_billnest');
+            $admin_role->add_cap('billnest_cashier');
+        }
+
+        if (! get_role('billnest_cashier')) {
+            add_role(
+                'billnest_cashier',
+                __('BillNest Cashier', 'billnest'),
+                [
+                    'read'             => true,
+                    'billnest_cashier' => true,
+                ]
+            );
         }
     }
 
