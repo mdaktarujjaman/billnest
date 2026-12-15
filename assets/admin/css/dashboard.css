@@ -1,0 +1,54 @@
+.billnest-dash-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin: 16px 0 12px;
+}
+
+.billnest-dash-card {
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    padding: 16px;
+}
+
+.billnest-dash-card span {
+    display: block;
+    color: #50575e;
+    font-size: 13px;
+}
+
+.billnest-dash-card strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 24px;
+    line-height: 1.2;
+}
+
+.billnest-dash-card small {
+    display: block;
+    margin-top: 4px;
+    color: #646970;
+}
+
+.billnest-dash-panel {
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    padding: 16px;
+    margin: 20px 0;
+}
+
+.billnest-dash-panel h2 {
+    margin-top: 0;
+}
+
+.billnest-dash-chart {
+    position: relative;
+    height: 300px;
+}
+
+.billnest-dash-low {
+    color: #b32d2e;
+    font-weight: 600;
+}

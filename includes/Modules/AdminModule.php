@@ -4,6 +4,7 @@ namespace BillNest\Modules;
 
 use BillNest\Module;
 use BillNest\Admin\AdminMenu;
+use BillNest\Admin\DashboardPage;
 use BillNest\Admin\ProductsPage;
 use BillNest\Admin\CategoriesPage;
 use BillNest\Admin\CustomersPage;
@@ -28,6 +29,7 @@ class AdminModule implements Module
     {
         $menu = new AdminMenu();
 
+        $menu->register_page(new DashboardPage());
         $menu->register_page(new ProductsPage());
         $menu->register_page(new CategoriesPage());
         $menu->register_page(new CustomersPage());
