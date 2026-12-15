@@ -15,6 +15,7 @@ use BillNest\Admin\PosPage;
 use BillNest\Admin\SalesListPage;
 use BillNest\Admin\DueCollectionPage;
 use BillNest\Admin\CashbookPage;
+use BillNest\Admin\ReportsPage;
 use BillNest\Admin\DiscountRulesPage;
 use BillNest\Admin\SettingsPage;
 
@@ -40,6 +41,7 @@ class AdminModule implements Module
         $menu->register_page(new SalesListPage());
         $menu->register_page(new DueCollectionPage());
         $menu->register_page(new CashbookPage());
+        $menu->register_page(new ReportsPage());
         $menu->register_page(new DiscountRulesPage());
         $menu->register_page(new SettingsPage());
 
