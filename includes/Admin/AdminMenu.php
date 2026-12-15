@@ -33,19 +33,25 @@ class AdminMenu
 
     public function build_menu(): void
     {
+        if (empty($this->pages)) {
+            return;
+        }
+
+        $first = $this->pages[0];
+
         add_menu_page(
             __('BillNest', 'billnest'),
             __('BillNest', 'billnest'),
-            'manage_billnest',
-            'billnest',
-            [$this, 'render_dashboard'],
+            $first->get_capability(),
+            $first->get_slug(),
+            [$first, 'render'],
             'dashicons-cart',
             56
         );
 
         foreach ($this->pages as $page) {
             add_submenu_page(
-                'billnest',
+                $first->get_slug(),
                 $page->get_title(),
                 $page->get_title(),
                 $page->get_capability(),
@@ -53,10 +59,5 @@ class AdminMenu
                 [$page, 'render']
             );
         }
-    }
-
-    public function render_dashboard(): void
-    {
-        echo '<div class="wrap"><h1>' . esc_html__('BillNest Dashboard', 'billnest') . '</h1></div>';
     }
 }
