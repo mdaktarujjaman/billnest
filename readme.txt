@@ -35,15 +35,26 @@ BillNest turns WordPress into a small business back office. Sell at the counter,
 * Suppliers with an opening balance, purchase entry with split payments, and paying suppliers oldest purchase first
 * Purchase list with filters and a printable detail page
 
-**Money**
+**Money, dashboard and reports**
 
 * Cashbook with automatic entries and manual entries. Only cash goes into the cashbook, card and mobile payments stay in their own payment records
+* Dashboard with sales for today and this month, customer due, supplier payable, cash balance, a 30-day sales chart and a low stock list
+* Reports for sales by day, sales by product, an estimated profit, stock value and dues
 * Every multi-step operation (sale, return, collection, purchase, supplier payment) is saved all together or not at all
+
+**People**
+
+* A BillNest Cashier role that can sell, look at and print invoices, collect dues and add or edit customers. Returns, deleting customers, purchasing, reports and settings stay with administrators
 
 **Good to know**
 
-* There is no purchase return, invoice edit, PDF invoice, report screen or role system in this version
+* The profit report is an estimate. It uses each product's current purchase price, the latest purchase cost, not the cost at the time of the sale, and returns are not subtracted from the sales figures
+* There is no purchase return, invoice edit, PDF invoice or REST API in this version. To get a PDF of an invoice, use Print and choose Save as PDF in your browser
 * The point of sale loads your active products and customers into the page, which suits a few thousand records
+
+**Third-party code**
+
+* Chart.js 4.4.7 (MIT license) is bundled as a local file for the Dashboard chart. Nothing is loaded from an outside server
 
 == Installation ==
 
@@ -66,7 +77,7 @@ Only if you turn on "Allow selling more than the available stock" in Settings. I
 
 = What happens to my data if I delete the plugin? =
 
-Nothing is removed by default. If you want everything removed, tick "Delete all BillNest data when the plugin is deleted" in Settings first. That permanently deletes every BillNest table and setting.
+Nothing is removed by default. If you want everything removed, tick "Delete all BillNest data when the plugin is deleted" in Settings first. That permanently deletes every BillNest table, the settings and the cashier role, and it cannot be undone.
 
 = Which currency does it use? =
 
@@ -76,14 +87,22 @@ Any. Set the symbol and its position (before or after the amount) in Settings.
 
 No. The refund is recorded, but the money must be paid back outside the software. Only the cash part of a refund touches the cashbook.
 
-= Can I limit who uses it? =
+= Who can use it? =
 
-Access needs the `manage_billnest` capability, which administrators get on activation. A separate cashier role is not part of this version.
+Administrators can use everything. Other people can be given the BillNest Cashier role, which opens only New Sale, Sales List, Due Collection and Customers. A cashier cannot process a return, delete a customer, set an opening balance or open the other pages.
+
+= Can I get a PDF of an invoice? =
+
+Not as a separate feature yet. Open the invoice in Sales List, press Print and choose Save as PDF in your browser.
+
+= Why is the profit report called an estimate? =
+
+The cost of a product is its current purchase price, which is the latest price you bought it at. If your buying price changed after a sale, the profit shown for that sale can differ from what you really made.
 
 == Changelog ==
 
 = 1.0.0 =
-* First release: point of sale, invoices, sales list, whole-invoice and item-wise returns, due collection, cashbook, suppliers, purchases, supplier payments, discount rules and settings.
+* First release: point of sale, invoices, sales list, whole-invoice and item-wise returns, due collection, cashbook, suppliers, purchases, supplier payments, discount rules, dashboard, reports, a cashier role and settings.
 
 == Upgrade Notice ==
 
