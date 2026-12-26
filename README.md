@@ -14,6 +14,7 @@ Universal WordPress POS, invoicing, inventory & basic accounting plugin. Standal
 - [Point of Sale in Detail](#point-of-sale-in-detail)
 - [Sales List in Detail](#sales-list-in-detail)
 - [Suppliers, Purchases and Supplier Payments in Detail](#suppliers-purchases-and-supplier-payments-in-detail)
+- [Dashboard, Reports and Roles in Detail](#dashboard-reports-and-roles-in-detail)
 - [Settings](#settings)
 - [Tech Stack](#tech-stack)
 - [Naming Conventions](#naming-conventions)
@@ -56,10 +57,15 @@ Built but only partly checked:
 - **Suppliers, purchases and supplier payments.** Suppliers (with an opening balance), a purchase entry page with product search, live totals and split payments that adds stock, and a Pay form that settles what is owed to a supplier oldest purchase first. Checked against the database so far: a purchase without a supplier paid in full in cash, a purchase with a supplier paid partly in cash and bKash, and one cash payment to a supplier. The rejection cases, a mobile payment to a supplier and the opening balance part of a payment are still with QA. `StockService` was changed in the same work (it now throws when a write fails), and the sale and the whole-invoice return were checked against the database after that change
 - **Purchase List and purchase detail.** A list with filters, a summary line and pagination, and a detail page with the items, totals, payments and Print. The list, its summary figures and one detail page were checked against the database. The filters, pagination and printing are still with QA
 - **Invoice save transaction.** The invoice number is taken inside the sale transaction, so a failed sale rolls back everything it wrote, the number included, and the stock row locks are held until the commit. The code problem was found and fixed. A normal cash sale and a sale that fails on its last write were both run against the database, and the failed sale left everything unchanged, the number included. A sale with a customer due, the stock lock under failure and two terminals at once are still open, see *Verification status*
+- **Dashboard.** Sales today and this month, customer due, supplier payable, cash balance, a 30-day sales chart (Chart.js, local copy) and a low stock list. The top BillNest menu item opens it. The page loads and its figures matched the database where they were compared, the rest is with QA
+- **Reports.** One page with five tabs: sales by day, sales by product, profit (an estimate), stock and dues, with a date filter on the sales tabs. The sales by day tab was seen and matches the Dashboard, the other tabs were reported working but not seen
+- **Roles.** A *BillNest Cashier* role that opens only New Sale, Sales List, Due Collection and Customers. Returns and deleting a customer need an administrator, checked on the page and again in the service. Written and checked for an administrator only, a real cashier user has not been tried
+- **Customers page.** Delete is admin-only and blocked while a due is owed, the due shows as an amount, the opening balance field is for administrators only, and a failed save shows an error instead of a blank page. Reported working, not seen
+- **Release preparation.** `uninstall.php` (removes data only when a Settings box is ticked, off by default), `readme.txt`, `Requires PHP: 8.1`, the text domain loaded on `init`, and a database upgrade check that runs the activator when the stored version is older (seen: `billnest_db_version` went from `1.0.0` to `1.0.1`)
 
 See *Verification status* for exactly what has and has not been seen.
 
-Not built yet: purchase return, reports, PDF invoices, REST API, roles. See the roadmap below.
+Not built yet: purchase return, PDF invoices, REST API. See the roadmap below.
 
 ### Verification status
 
@@ -86,19 +92,26 @@ A short list of what is still to be confirmed (some of it is handed to the QA te
 - Purchase save, seen in the database: a purchase without a supplier paid in full in cash (`P26110001`) and a purchase with a supplier, part paid in cash and bKash (`P26110002`: total 7000, paid 3000, due 4000). Stock went up for every line, `stock_log` got `purchase` rows, each product's `purchase_price` became the line's unit cost, one cashbook `out` row was written for the cash part only, the supplier's payable rose by the unpaid part and the purchase counter went up. Still to be confirmed: a part payment without a supplier (rejected), a non-cash payment without a reference, payments above the total, and an unchanged database after every rejection
 - Supplier payments, seen in the database: a cash payment of 1500 to a supplier owing 3000 (2500 on a purchase plus a 500 opening balance). The payment went to the open purchase (paid 4500, due 2500) as a `purchase_payments` row carrying `supplier_payment_id`, a `supplier_payments` row and a cashbook `out` row with source `supplier_payment` were written, and the payable fell to 3000. The Pay page shows the payment history. Still to be confirmed: a mobile payment (cashbook unchanged), a payment that runs past the purchase into the opening balance (no `purchase_payments` row for that part), a missing reference, an amount above the balance, zero and negative amounts, and the Pay link going away at a zero balance
 - Purchase List, seen: the page loads and its menu item sits after Purchases, the summary line (2 purchases, 43500 purchased, 41000 paid, 2500 owed) matches a query on the `purchases` table, the rows match the database, and the detail page of `P26110002` shows both item lines, the totals and all three payment rows, the later supplier payment marked as such. Still to be confirmed: each filter, the Owing only filter, pagination and keeping the filters across pages, the detail page of a purchase without a supplier, and Print and the print layout
+- Dashboard, seen: the page loads, the BillNest menu item opens it and it is the first item of the submenu, the five cards, the 30-day chart and the low stock panel show. This month's sales (৳680, one invoice) and the single chart point on 9 December match invoice `26120029`, and the customer due (440) and supplier payable (3000) match the earlier baseline queries. Still to be confirmed: the Cash balance against the cashbook, today's sales on a day with sales, the low stock list with a product at its reorder level
+- Reports, seen: the Sales by day tab for 1 to 15 December (one invoice, 680, the same total as the Dashboard month card). The other four tabs (Sales by product, Profit, Stock, Dues) were reported opening without errors but their figures were not compared with the database, and the date filter edge cases and the 500 row note are unchecked
+- Roles: after deactivating and activating the plugin, an administrator can open New Sale, Sales List, Due Collection and Customers, and the top menu opens the Dashboard. Still to be confirmed with a real user holding the BillNest Cashier role: only the four pages show in the menu, no Return buttons or Return qty column on the invoice detail, a return request posted directly is refused, Delete is missing on Customers, and the other pages are refused. A return by an administrator after the permission change was not run either
+- Customers page, reported working but not seen: delete blocked while a due is owed, delete missing for a cashier, no opening balance field for a cashier, the empty name error with the form refilled, and an edit leaving the opening balance alone (`CustomerRepository::update` was not read for this)
+- Database upgrade, seen: with the stored version `1.0.0` and the code at `1.0.1`, a page load ran the activator and the stored version became `1.0.1`, with no new fatal error in the log. The hook is on `init` because the activator flushes the rewrite rules, which are not ready on `plugins_loaded`
+- Uninstall: `uninstall.php` and the Settings checkbox pass a syntax check. The real table drop has not been run (it must be tried on a copy of the database), and neither has deleting the plugin with the box off, which must remove nothing
+- `PaymentRepository::create` now throws when its insert fails, and `InvoiceReturnRepository` was read and already throws. The failing `payments` insert and a Due Collection after the change have not been run
 
 ---
 
 ## Admin Pages
 
-All pages live under the **BillNest** menu and need the `manage_billnest` capability.
+All pages live under the **BillNest** menu. Administrators (`manage_billnest`) see all of them. The *BillNest Cashier* role (`billnest_cashier`) sees only New Sale, Sales List, Due Collection and Customers.
 
 | Page | Purpose |
 |---|---|
-| BillNest | Plugin landing page |
+| Dashboard | Sales today and this month, customer due, supplier payable, cash balance, a 30-day sales chart and a low stock list. The BillNest menu item opens it |
 | Products | Create, edit and soft delete products. Low-stock badge when stock reaches the reorder level |
 | Categories | Product categories with a parent category |
-| Customers | Customer records with opening balance and current due |
+| Customers | Customer records with opening balance and current due. Delete is admin-only and blocked while a due is owed |
 | Suppliers | Supplier records with an opening balance and the current payable. A Pay form settles what is owed, with a payment history |
 | Purchases | Purchase entry: product search, quantities and unit costs, split payments, live totals. Adds stock |
 | Purchase List | All purchases with filters, pagination and a summary, plus a detail view with items, payments and print |
@@ -106,8 +119,9 @@ All pages live under the **BillNest** menu and need the `manage_billnest` capabi
 | Sales List | All invoices with filters, pagination and a summary, plus a detail view, print, whole-invoice return and item-wise return |
 | Due Collection | Customer-level payments (cash, card, bKash, Nagad, Rocket) allocated first-in-first-out against the oldest open invoices |
 | Cashbook | Cash in and out ledger, automatic and manual entries |
+| Reports | Sales by day, sales by product, estimated profit, stock and dues |
 | Discount Rules | Online payment discount rules |
-| Settings | Business info, currency, negative stock |
+| Settings | Business info, currency, negative stock, delete data on uninstall |
 
 ---
 
@@ -205,6 +219,31 @@ All pages live under the **BillNest** menu and need the `manage_billnest` capabi
 
 ---
 
+## Dashboard, Reports and Roles in Detail
+
+**Dashboard**
+- Cards: sales today and this month (completed invoices, with the invoice count), customer due, supplier payable and cash balance. Under them a note says the sales figures do not subtract returns
+- A line chart of the last 30 days of sales, a point for every day (0 when nothing was sold). Chart.js is a local file, `assets/admin/js/chart.umd.min.js`, and the data is handed over in a `data-points` attribute that `dashboard.js` reads
+- A low stock list of up to 10 active products at or below their reorder level, with a note when more exist
+- The customer due and supplier payable totals add up the `current_due` of active customers and the `current_payable` of active suppliers
+- The page only reads data (`DashboardRepository`), it never changes stock, balances or the cashbook
+
+**Reports** (`ReportsPage`, queries in `ReportRepository`, read-only)
+- **Sales by day:** per day the invoice count, subtotal, discount, total and due, with a total row. Completed invoices only
+- **Sales by product:** quantity sold and sales per product (line totals, before the invoice-level discount)
+- **Profit (estimate):** per product sales, cost and profit, then the invoice discounts of the period and the estimated profit after discounts. The cost is the product's **current** `purchase_price` (the latest purchase cost) times the quantity sold, not the cost at the time of the sale, so the figure is an estimate and an older sale can show a different profit than it really made
+- **Stock:** every active product with its stock, reorder level and the stock value at cost and at sale price (current prices). A button switches to low stock only
+- **Dues:** customers who owe money and suppliers who are owed, each with a total
+- The three sales tabs share a From / To filter (default: the first of this month to today, swapped if From is later than To). Every list stops at 500 rows and says so. Returns are not subtracted anywhere
+
+**Roles**
+- Two capabilities: `manage_billnest` (administrators) and `billnest_cashier`. The *BillNest Cashier* role holds only `billnest_cashier` (and `read`). It is created on activation and by the upgrade check, and the capability is added to administrators in the same step
+- `AdminPage::get_capability()` returns `billnest_cashier` for New Sale, Sales List, Due Collection and Customers, and `manage_billnest` for every other page
+- A cashier can sell, look at and print invoices, collect dues and add or edit customers. A cashier cannot process a return (the buttons and the Return qty column are hidden, the request handler refuses it, and `ReturnService` refuses it again), delete a customer, or set an opening balance
+- Uninstalling with data removal on also removes the role and both capabilities
+
+---
+
 ## Settings
 
 | Setting | Default | Notes |
@@ -213,6 +252,7 @@ All pages live under the **BillNest** menu and need the `manage_billnest` capabi
 | Currency Symbol | `$` | Used everywhere amounts are shown |
 | Symbol Position | Before amount | Before or after the amount |
 | Allow negative stock | Off | When off, a sale that needs more than the available stock is rejected and nothing is saved |
+| Delete all BillNest data when the plugin is deleted | Off | When on, deleting the plugin from the Plugins screen drops every BillNest table, the settings and the cashier role. When off, nothing is removed |
 
 Settings are stored in the `billnest_settings` option. A setting missing from an older saved option falls back to its default.
 
@@ -222,13 +262,13 @@ Settings are stored in the `billnest_settings` option. A setting missing from an
 
 | Layer | Choice |
 |---|---|
-| Backend | PHP 8.0+ (8.1+ recommended), WordPress Plugin API, `$wpdb` custom tables |
+| Backend | PHP 8.1+, WordPress Plugin API, `$wpdb` custom tables |
 | Architecture | PSR-4 autoloading (Composer), namespaced OOP, interface-driven modules |
 | API | WP REST API under `billnest/v1` (planned) |
 | Admin UI | Vanilla JS, small jQuery only where the WordPress media library needs it |
 | Styling | Plain CSS in `assets/admin/css`, no CDN assets |
 | PDF | dompdf via Composer (planned) |
-| Charts | Chart.js, local copy (planned) |
+| Charts | Chart.js 4.4.7, local copy in `assets/admin/js` (Dashboard) |
 | DB | Custom tables via `dbDelta()`, InnoDB only (transaction support) |
 
 ## Naming Conventions
@@ -254,6 +294,7 @@ Settings are stored in the `billnest_settings` option. A setting missing from an
 - **Transaction-safe writes.** Every multi-table write (invoice creation, return, due collection, purchase, supplier payment) runs inside `START TRANSACTION` / `COMMIT` / `ROLLBACK`. A repository write that fails throws, so the transaction rolls back instead of committing half of the work. `StockService` throws too when a stock update or its log row fails. The invoice, invoice payment, customer due, cashbook, purchase, supplier and product-price repositories are known to do this, `InvoiceReturnRepository` and `PaymentRepository` were read and throw when an insert fails (`PaymentRepository::create` was changed to do this, the failing case itself has not been run). A transaction is never started inside another one, because a second `START TRANSACTION` commits the first.
 - **Atomic numbering.** A counter table with row-level locking (`SELECT ... FOR UPDATE`) avoids race conditions on concurrent terminals. Both number methods join the caller's transaction and must be called inside one, so a failed save gives its number back.
 - **Soft deletes.** Status flags over hard deletes, to preserve the audit trail.
+- **Two access levels.** `manage_billnest` (administrators) opens every page. `billnest_cashier` (the BillNest Cashier role) opens only New Sale, Sales List, Due Collection and Customers. Returns and customer deletion need `manage_billnest` on the page and again in the service. A database version check on `init` runs the activator again when the stored version is older, so an update picks up new capabilities and tables.
 - **Security basics on every page.** Capability check, nonces on writes, sanitized input, escaped output, `$wpdb->prepare()` for user data. Read-only filters (like the Sales List and the Purchase List) use sanitized GET parameters and prepared queries, no nonce is needed.
 
 ## Folder Structure (current)
@@ -262,10 +303,12 @@ Settings are stored in the `billnest_settings` option. A setting missing from an
 billnest/
 ├── billnest.php                 # bootstrap: constants, hooks, autoload
 ├── composer.json                # PSR-4 map: BillNest\ => includes/
-├── readme.txt                   # WordPress.org readme (to be finalized)
+├── readme.txt                   # WordPress.org readme
+├── uninstall.php                # removes data only when the Settings box is ticked
+├── languages/                   # translation files (the .pot file is still to be generated)
 ├── assets/admin/
-│   ├── css/                     # pos.css, invoice.css, products.css, purchase.css
-│   └── js/                      # products.js (media library picker), pos.js (POS behaviour), purchase.js (purchase page behaviour)
+│   ├── css/                     # pos.css, invoice.css, products.css, purchase.css, dashboard.css
+│   └── js/                      # products.js (media library picker), pos.js (POS behaviour), purchase.js (purchase page behaviour), dashboard.js (Dashboard chart), chart.umd.min.js (Chart.js)
 └── includes/
     ├── Module.php               # interface every module implements
     ├── Loader.php               # runs modules, isolates failures
@@ -278,12 +321,13 @@ billnest/
     │   ├── AdminMenu.php
     │   └── ProductsPage, CategoriesPage, CustomersPage, SuppliersPage,
     │       PurchasePage, PurchaseListPage, PosPage, SalesListPage,
-    │       DueCollectionPage, CashbookPage, DiscountRulesPage, SettingsPage
+    │       DueCollectionPage, CashbookPage, DiscountRulesPage, SettingsPage,
+    │       DashboardPage, ReportsPage
     ├── DB/                      # $wpdb query layer
     │   └── Product, Category, Customer, Supplier, SupplierPayment,
     │       Purchase (entry, list search, summary, detail), Invoice (list search, summary, row lock),
     │       InvoicePayment, InvoiceReturn, Cashbook, Payment,
-    │       DiscountRule repositories
+    │       DiscountRule, Dashboard and Report (read-only queries) repositories
     └── Services/                # business logic
         └── NumberingService, StockService (stock changes and stock check),
             InvoiceService, ReturnService, PaymentService, PaymentMethods,
@@ -385,6 +429,18 @@ Invoices created before split payments existed have no `invoice_payments` rows. 
 **Cashbook**
 - Only cash enters the cashbook: sales, returns, collections, purchases, supplier payments and manual entries
 
+**Customers**
+- A customer whose current due is not zero cannot be deleted (`Collect the due from this customer before deleting.`). Delete is admin-only, and the opening balance can be set by administrators only, when the customer is added. The page no longer sends an opening balance when a customer is edited
+- A save or delete that fails shows an error notice and the form keeps what was typed, instead of ending in a blank page. An empty name is rejected on the server
+
+**Roles**
+- Administrators hold `manage_billnest` and `billnest_cashier`. The BillNest Cashier role holds `billnest_cashier` only: New Sale, Sales List (view and print), Due Collection and Customers (add and edit)
+- A return needs `manage_billnest`. The Sales List hides the return buttons and fields from everyone else, the return request handler refuses it, and `ReturnService::process` refuses it before the transaction starts
+
+**Dashboard and Reports figures**
+- Sales figures count completed invoices only and do not subtract returns. Customer due and supplier payable total the active customers and suppliers. The cash balance comes from the cashbook
+- The profit figure is an estimate: sales minus the products' current purchase price times the quantity sold, minus the invoice discounts. Stock value uses the current purchase and sale prices
+
 **Sales List figures**
 - The summary counts every invoice matching the filters, but adds up the total and the due of completed invoices only, because returned invoices keep their original total for now
 
@@ -449,19 +505,21 @@ All write routes require `current_user_can('manage_billnest')`, a nonce, and a `
 - [x] Purchases list and detail page (list, summary and one detail page checked, the filters, pagination and print are with QA)
 - [ ] Purchase return (later)
 
-### Phase 6: Reports and Polish
-- [ ] Dashboard with Chart.js
-- [ ] PDF invoice (dompdf)
-- [ ] Sales, profit, stock and due reports (including discount rule usage)
-- [ ] Roles (cashier vs admin)
-- [ ] REST API
+### Phase 6: Reports and Polish (done for 1.0, PDF invoice and REST API moved to 1.1)
+- [x] Dashboard with Chart.js (the cash balance and a day with sales are with QA)
+- [x] Sales, profit (estimate), stock and due reports (a discount rule usage report is not built, the figures of four tabs are with QA)
+- [x] Roles (cashier vs admin): written, a real cashier user is with QA
+- [ ] PDF invoice (dompdf), planned for 1.1. Print, then Save as PDF in the browser works now and handles Bangla text
+- [ ] REST API, planned for 1.1
 
 ### Phase 7: Resale Readiness
-- [ ] `readme.txt` finalized, all strings translation-ready, `.pot` file
-- [ ] `uninstall.php` with confirmed table drop
-- [ ] No hardcoded business references
+- [x] `readme.txt` written (check its `Contributors` and `Tested up to` lines before release)
+- [ ] All strings translation-ready and a `.pot` file (needs WP-CLI or Poedit)
+- [x] `uninstall.php` written, data removal is off by default and behind a Settings checkbox (the real drop is with QA, on a copy of the database)
+- [x] No hardcoded business references (the code was searched for the author and test site names, nothing found)
+- [x] `Requires PHP: 8.1` in the plugin header and in `composer.json`
 - [ ] License/activation system if sold externally
-- [ ] PHP/WP version testing, bundled `vendor/` for release builds
+- [ ] WP version testing, and `composer install --no-dev --optimize-autoloader` for the release zip
 
 ### Later
 - [ ] Sales channel (shop / online), delivery status and charges, courier COD tracking
@@ -476,14 +534,20 @@ All write routes require `current_user_can('manage_billnest')`, a nonce, and a `
 - [ ] Post/Redirect/Get on the POS form (the inputs are already kept after an error)
 - [ ] Fix the POS line total column on very narrow screens
 - [ ] Show the original Received and Due figures on returned invoices (Due is now 0 after a return, Received stays as it was)
-- [ ] DB upgrade routine based on `billnest_db_version`
+- [x] DB upgrade routine based on `billnest_db_version` (the activator runs again on `init` when the stored version is older, seen going from `1.0.0` to `1.0.1`)
 - [ ] Rebuild `stock_qty` from `stock_log` on a schedule
 - [ ] Load POS products and customers through the REST API (`/products?search=`, `/customers?search=`) instead of embedding them all in the page
 - [ ] Keep the Sales List filters when coming back from an invoice detail page
 - [ ] Keep the entered values in the Due Collection form after an error
 - [ ] Show Partially returned in the Sales List status column
-- [ ] Customers page: it still uses the older style (a customer with a due can be deleted, `current_due` is shown as a raw number)
+- [x] Customers page: delete is admin-only and blocked while a due is owed, the due shows as an amount (reported working, with QA)
 - [ ] Purchase List: show the Due column in red when a balance is owed (the red style is used on the detail page but the list column does not look red)
+- [ ] Cashbook manual entry: a failed insert now throws and the page does not catch it, so it ends in a blank page. Add a try/catch and an error notice
+- [ ] Reports: the red low-stock style comes from `dashboard.css`, which loads only on the Dashboard, so the Stock tab shows no red
+- [ ] Dashboard and Reports sales figures do not subtract returns
+- [ ] Store the cost at the time of sale on `invoice_items` (`unit_cost`) so profit can be exact instead of an estimate
+- [ ] Generate the `.pot` file and check that every string is translation-ready
+- [ ] Customers: read `CustomerRepository::update` and `delete` to confirm that an edit leaves the opening balance alone and what delete does
 
 ## Known Gaps
 
@@ -505,6 +569,11 @@ All write routes require `current_user_can('manage_billnest')`, a nonce, and a `
 - Supplier payments are made at supplier level. A payment taken from the opening balance part has no purchase to point at, so it appears only in `supplier_payments`
 - The purchase page cannot be used without JavaScript, because its rows are built by `purchase.js`
 - Two terminals selling the last piece at the same moment has not been tested, the protection relies on row locks held until the commit
+- The Dashboard and Reports sales figures do not subtract returns
+- The profit figure is an estimate, it uses each product's current purchase price (the latest purchase cost), not the cost at the time of the sale
+- The BillNest Cashier role has not been tried with a real user yet
+- Report lists stop at 500 rows and are not paginated
+- There is no PDF invoice (use the browser's Print, then Save as PDF) and no `.pot` file yet
 
 ## Development Process
 
@@ -525,6 +594,8 @@ composer install
 ```
 
 Activate through WP Admin, Plugins, BillNest.
+
+For a release zip, run `composer install --no-dev --optimize-autoloader` first so `vendor/` holds only what the plugin needs, and leave out `.git` and `README.md`.
 
 ## Changelog
 
@@ -554,3 +625,10 @@ Activate through WP Admin, Plugins, BillNest.
 - Purchase List and purchase detail pages: filters (purchase number or supplier, date range, balance), pagination, a summary line, and a detail view with items, totals, payments (with the later supplier payments marked) and print
 - Invoice save: the invoice number is now taken inside the sale transaction (the old number method started and committed its own transaction, which ended the sale transaction early), and invoice, invoice item, invoice status, invoice payment and customer due writes now throw when they fail. A normal sale and a failed sale were checked against the database, the rest is with QA, see *Verification status*
 - The purchase and supplier payment work is checked in the database for the main success cases only, the rejection cases are with QA, see *Verification status*
+- Dashboard: sales today and this month, customer due, supplier payable, cash balance, a 30-day sales chart (local Chart.js) and a low stock list. The BillNest menu item now opens it and the empty landing page is gone
+- Reports page with five tabs: sales by day, sales by product, estimated profit, stock and dues
+- Roles: a BillNest Cashier role (New Sale, Sales List, Due Collection, Customers). Returns and customer deletion are for administrators only, checked on the page and in `ReturnService`
+- Customers page: delete is admin-only and blocked while a due is owed, the due shows as an amount, the opening balance field is for administrators only, and an empty name or a failed save shows an error
+- `PaymentRepository::create` now throws when its insert fails
+- Settings: a *Delete all BillNest data when the plugin is deleted* checkbox and a new `uninstall.php` (off by default)
+- `Requires PHP` raised to 8.1, `readme.txt` written, the text domain is loaded, and a database upgrade check runs the activator on `init` when the stored version is older
