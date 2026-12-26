@@ -56,7 +56,7 @@ function billnest_load_textdomain() {
 	load_plugin_textdomain( 'billnest', false, dirname( BILLNEST_PLUGIN_BASENAME ) . '/languages' );
 }
 
-add_action( 'plugins_loaded', 'billnest_maybe_upgrade', 5 );
+add_action( 'init', 'billnest_maybe_upgrade', 1 );
 
 function billnest_maybe_upgrade() {
 	if ( version_compare( (string) get_option( 'billnest_db_version', '0' ), BILLNEST_DB_VERSION, '>=' ) ) {
