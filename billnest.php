@@ -23,7 +23,7 @@ define( 'BILLNEST_PLUGIN_FILE', __FILE__ );
 define( 'BILLNEST_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BILLNEST_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'BILLNEST_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
-define( 'BILLNEST_DB_VERSION', '1.0.0' );
+define( 'BILLNEST_DB_VERSION', '1.0.1' );
 
 if ( ! file_exists( BILLNEST_PLUGIN_DIR . 'vendor/autoload.php' ) ) {
 	add_action(
@@ -54,6 +54,16 @@ add_action( 'init', 'billnest_load_textdomain' );
 
 function billnest_load_textdomain() {
 	load_plugin_textdomain( 'billnest', false, dirname( BILLNEST_PLUGIN_BASENAME ) . '/languages' );
+}
+
+add_action( 'plugins_loaded', 'billnest_maybe_upgrade', 5 );
+
+function billnest_maybe_upgrade() {
+	if ( version_compare( (string) get_option( 'billnest_db_version', '0' ), BILLNEST_DB_VERSION, '>=' ) ) {
+		return;
+	}
+
+	\BillNest\Activator::activate();
 }
 
 add_action( 'plugins_loaded', 'billnest_init' );
