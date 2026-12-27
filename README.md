@@ -97,7 +97,7 @@ A short list of what is still to be confirmed (some of it is handed to the QA te
 - Roles: after deactivating and activating the plugin, an administrator can open New Sale, Sales List, Due Collection and Customers, and the top menu opens the Dashboard. Still to be confirmed with a real user holding the BillNest Cashier role: only the four pages show in the menu, no Return buttons or Return qty column on the invoice detail, a return request posted directly is refused, Delete is missing on Customers, and the other pages are refused. A return by an administrator after the permission change was not run either
 - Customers page, reported working but not seen: delete blocked while a due is owed, delete missing for a cashier, no opening balance field for a cashier, the empty name error with the form refilled, and an edit leaving the opening balance alone (`CustomerRepository::update` was not read for this)
 - Database upgrade, seen: with the stored version `1.0.0` and the code at `1.0.1`, a page load ran the activator and the stored version became `1.0.1`, with no new fatal error in the log. The hook is on `init` because the activator flushes the rewrite rules, which are not ready on `plugins_loaded`
-- Uninstall: `uninstall.php` and the Settings checkbox pass a syntax check. The real table drop has not been run (it must be tried on a copy of the database), and neither has deleting the plugin with the box off, which must remove nothing
+- Uninstall, seen in the database on 26 December 2026: with the Settings box off, deleting the plugin left all the tables, the 29 invoices and both options (`billnest_settings`, `billnest_db_version`). After uploading the release zip again and deleting it with the box on, no `wp_billnest_*` table and no `billnest%` option was left, and the other plugins' tables were untouched. Still to be confirmed: that the cashier role and both capabilities are removed too, and a first install on the emptied database (reported working by the author, results not seen)
 - `PaymentRepository::create` now throws when its insert fails, and `InvoiceReturnRepository` was read and already throws. The failing `payments` insert and a Due Collection after the change have not been run
 
 ---
@@ -515,7 +515,7 @@ All write routes require `current_user_can('manage_billnest')`, a nonce, and a `
 ### Phase 7: Resale Readiness
 - [x] `readme.txt` written (check its `Contributors` and `Tested up to` lines before release)
 - [ ] All strings translation-ready and a `.pot` file (needs WP-CLI or Poedit)
-- [x] `uninstall.php` written, data removal is off by default and behind a Settings checkbox (the real drop is with QA, on a copy of the database)
+- [x] `uninstall.php` written and run: data removal is off by default and behind a Settings checkbox, with the box off nothing was removed, with it on every BillNest table and option was removed (the cashier role removal is not yet confirmed)
 - [x] No hardcoded business references (the code was searched for the author and test site names, nothing found)
 - [x] `Requires PHP: 8.1` in the plugin header and in `composer.json`
 - [ ] License/activation system if sold externally
