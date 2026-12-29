@@ -112,25 +112,25 @@ class DiscountRuleRepository
     {
         $method = sanitize_key($data['method'] ?? '');
         if ($method === '') {
-            throw new \InvalidArgumentException(__('Payment method is required.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Payment method is required.', 'billnest'));
         }
 
         $type = sanitize_key($data['type'] ?? '');
         if (! in_array($type, self::TYPES, true)) {
-            throw new \InvalidArgumentException(__('Invalid discount type.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Invalid discount type.', 'billnest'));
         }
 
         $status = sanitize_key($data['status'] ?? 'active');
         if (! in_array($status, self::STATUSES, true)) {
-            throw new \InvalidArgumentException(__('Invalid status.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Invalid status.', 'billnest'));
         }
 
         $value = (float) ($data['value'] ?? 0);
         if ($value <= 0) {
-            throw new \InvalidArgumentException(__('Discount value must be greater than zero.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Discount value must be greater than zero.', 'billnest'));
         }
         if ($type === 'percent' && $value > 100) {
-            throw new \InvalidArgumentException(__('Percent discount cannot exceed 100.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Percent discount cannot exceed 100.', 'billnest'));
         }
 
         $max_discount = $data['max_discount'] ?? null;
@@ -139,19 +139,19 @@ class DiscountRuleRepository
         } else {
             $max_discount = (float) $max_discount;
             if ($max_discount <= 0) {
-                throw new \InvalidArgumentException(__('Maximum discount must be greater than zero.', 'billnest'));
+                throw new \InvalidArgumentException(esc_html__('Maximum discount must be greater than zero.', 'billnest'));
             }
         }
 
         $min_order = (float) ($data['min_order'] ?? 0);
         if ($min_order < 0) {
-            throw new \InvalidArgumentException(__('Minimum order cannot be negative.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Minimum order cannot be negative.', 'billnest'));
         }
 
         $start_date = $this->valid_date((string) ($data['start_date'] ?? ''));
         $end_date = $this->valid_date((string) ($data['end_date'] ?? ''));
         if ($end_date < $start_date) {
-            throw new \InvalidArgumentException(__('End date cannot be before start date.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('End date cannot be before start date.', 'billnest'));
         }
 
         return [
@@ -171,7 +171,7 @@ class DiscountRuleRepository
         $parsed = \DateTime::createFromFormat('Y-m-d', $date);
 
         if (! $parsed || $parsed->format('Y-m-d') !== $date) {
-            throw new \InvalidArgumentException(__('Invalid date. Use YYYY-MM-DD.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Invalid date. Use YYYY-MM-DD.', 'billnest'));
         }
 
         return $date;

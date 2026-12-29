@@ -40,23 +40,23 @@ class SupplierPaymentService
         $supplier = $this->suppliers->get_by_id($supplier_id);
 
         if (! $supplier || $supplier->status !== 'active') {
-            throw new \InvalidArgumentException(__('Supplier not found.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Supplier not found.', 'billnest'));
         }
 
         if (! PaymentMethods::is_valid($method)) {
-            throw new \InvalidArgumentException(__('Choose a valid payment method.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Choose a valid payment method.', 'billnest'));
         }
 
         if ($amount <= 0) {
-            throw new \InvalidArgumentException(__('Amount must be greater than zero.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Amount must be greater than zero.', 'billnest'));
         }
 
         if (PaymentMethods::requires_reference($method) && $reference === '') {
-            throw new \InvalidArgumentException(__('A reference is required for card and mobile payments.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('A reference is required for card and mobile payments.', 'billnest'));
         }
 
         if (mb_strlen($reference) > self::MAX_REFERENCE) {
-            throw new \InvalidArgumentException(__('The reference is too long.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('The reference is too long.', 'billnest'));
         }
 
         $wpdb->query('START TRANSACTION');
@@ -65,11 +65,11 @@ class SupplierPaymentService
             $locked = $this->suppliers->get_for_update($supplier_id);
 
             if (! $locked) {
-                throw new \InvalidArgumentException(__('Supplier not found.', 'billnest'));
+                throw new \InvalidArgumentException(esc_html__('Supplier not found.', 'billnest'));
             }
 
             if ($amount - (float) $locked->current_payable > self::EPSILON) {
-                throw new \InvalidArgumentException(__('Amount cannot be more than the balance owed to this supplier.', 'billnest'));
+                throw new \InvalidArgumentException(esc_html__('Amount cannot be more than the balance owed to this supplier.', 'billnest'));
             }
 
             $payment_id = $this->payments->create([

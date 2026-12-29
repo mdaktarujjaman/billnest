@@ -173,11 +173,13 @@ class ReturnService
 
             if ($qty - $left > self::EPSILON) {
                 throw new \InvalidArgumentException(
-                    sprintf(
-                        'Cannot return %s of "%s", only %s left.',
-                        $this->format_qty($qty),
-                        (string) ($item->product_name ?: 'item'),
-                        $this->format_qty(max(0.0, $left))
+                    esc_html(
+                        sprintf(
+                            'Cannot return %s of "%s", only %s left.',
+                            $this->format_qty($qty),
+                            (string) ($item->product_name ?: 'item'),
+                            $this->format_qty(max(0.0, $left))
+                        )
                     )
                 );
             }

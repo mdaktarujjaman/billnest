@@ -42,27 +42,27 @@ class PaymentService
         $customer = $this->customers->get_by_id($customer_id);
 
         if (! $customer) {
-            throw new \RuntimeException(__('Customer not found.', 'billnest'));
+            throw new \RuntimeException(esc_html__('Customer not found.', 'billnest'));
         }
 
         if (! PaymentMethods::is_valid($method)) {
-            throw new \RuntimeException(__('Choose a valid payment method.', 'billnest'));
+            throw new \RuntimeException(esc_html__('Choose a valid payment method.', 'billnest'));
         }
 
         if ($amount <= 0) {
-            throw new \RuntimeException(__('Amount must be greater than zero.', 'billnest'));
+            throw new \RuntimeException(esc_html__('Amount must be greater than zero.', 'billnest'));
         }
 
         if ($amount - (float) $customer->current_due > 0.005) {
-            throw new \RuntimeException(__('Amount cannot be more than the customer due.', 'billnest'));
+            throw new \RuntimeException(esc_html__('Amount cannot be more than the customer due.', 'billnest'));
         }
 
         if (PaymentMethods::requires_reference($method) && $reference === '') {
-            throw new \RuntimeException(__('A reference is required for card and mobile payments.', 'billnest'));
+            throw new \RuntimeException(esc_html__('A reference is required for card and mobile payments.', 'billnest'));
         }
 
         if (mb_strlen($reference) > self::MAX_REFERENCE) {
-            throw new \RuntimeException(__('The reference is too long.', 'billnest'));
+            throw new \RuntimeException(esc_html__('The reference is too long.', 'billnest'));
         }
 
         $note = $reference !== '' ? trim($remarks . ' (Ref: ' . $reference . ')') : $remarks;

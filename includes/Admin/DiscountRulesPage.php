@@ -92,7 +92,7 @@ class DiscountRulesPage extends AdminPage
 
             if ($id > 0) {
                 if (! $this->rules->find($id)) {
-                    throw new \InvalidArgumentException(__('Rule not found.', 'billnest'));
+                    throw new \InvalidArgumentException(esc_html__('Rule not found.', 'billnest'));
                 }
                 $saved = $this->rules->update($id, $data);
             } else {
@@ -131,7 +131,7 @@ class DiscountRulesPage extends AdminPage
     private function validate_method(string $method): void
     {
         if (! PaymentMethods::is_valid($method) || $method === 'cash') {
-            throw new \InvalidArgumentException(__('Choose an online payment method.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Choose an online payment method.', 'billnest'));
         }
     }
 

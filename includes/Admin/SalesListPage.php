@@ -79,7 +79,7 @@ class SalesListPage extends AdminPage
                 $quantities = $this->read_return_quantities();
 
                 if (empty($quantities)) {
-                    throw new \InvalidArgumentException(__('Enter a quantity to return.', 'billnest'));
+                    throw new \InvalidArgumentException(esc_html__('Enter a quantity to return.', 'billnest'));
                 }
 
                 $service->process_partial_return($invoice_id, $quantities);
