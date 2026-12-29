@@ -72,13 +72,13 @@ class CustomersPage extends AdminPage {
         foreach ( $customers as $customer ) {
             $edit_url = admin_url( 'admin.php?page=' . $this->get_slug() . '&action=edit&id=' . $customer->id );
             $due      = (float) $customer->current_due;
-            $due_attr = $due > 0.004 ? ' style="color:#b32d2e;font-weight:600;"' : '';
+            $due_style = $due > 0.004 ? 'color:#b32d2e;font-weight:600;' : '';
 
             echo '<tr>';
             echo '<td>' . esc_html( $customer->name ) . '</td>';
             echo '<td>' . esc_html( (string) $customer->phone ) . '</td>';
             echo '<td>' . esc_html( (string) $customer->email ) . '</td>';
-            echo '<td' . $due_attr . '>' . esc_html( $settings->format_amount( $due ) ) . '</td>';
+            echo '<td style="' . esc_attr( $due_style ) . '">' . esc_html( $settings->format_amount( $due ) ) . '</td>';
             echo '<td>';
             echo '<a href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit', 'billnest' ) . '</a>';
 

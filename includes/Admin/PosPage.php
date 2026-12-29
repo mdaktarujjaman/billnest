@@ -80,6 +80,33 @@ class PosPage extends AdminPage
         echo '</div>';
     }
 
+    private function render_money_row(
+        string $label,
+        string $amount_id,
+        string $symbol,
+        bool $before,
+        string $row_class = 'billnest-row',
+        string $row_id = '',
+        string $label_id = '',
+        string $sign = ''
+    ): void {
+        echo '<div class="' . esc_attr($row_class) . '"';
+
+        if ($row_id !== '') {
+            echo ' id="' . esc_attr($row_id) . '"';
+        }
+
+        echo '><span';
+
+        if ($label_id !== '') {
+            echo ' id="' . esc_attr($label_id) . '"';
+        }
+
+        echo '>' . esc_html($label) . '</span>';
+        echo '<span>' . esc_html($sign) . ($before ? esc_html($symbol) : '') . '<span id="' . esc_attr($amount_id) . '">0.00</span>' . ($before ? '' : esc_html($symbol)) . '</span>';
+        echo '</div>';
+    }
+
     private function render_form(SettingsService $settings): void
     {
         echo '<div class="billnest-pos-wrap">';
@@ -112,15 +139,15 @@ class PosPage extends AdminPage
 
         echo '<button type="button" class="button" id="billnest-add-item">' . esc_html__('+ Add Item', 'billnest') . '</button>';
 
-        $symbol = esc_html($settings->get('currency_symbol'));
+        $symbol = $settings->get('currency_symbol');
         $before = $settings->get('currency_position') !== 'after';
 
         echo '<div class="billnest-totals-box">';
-        echo '<div class="billnest-row"><span>' . esc_html__('Subtotal', 'billnest') . '</span><span>' . ($before ? $symbol : '') . '<span id="billnest-subtotal">0.00</span>' . ($before ? '' : $symbol) . '</span></div>';
-        echo '<div class="billnest-row"><span id="billnest-discount-label">' . esc_html__('Discount', 'billnest') . '</span><span>-' . ($before ? $symbol : '') . '<span id="billnest-discount-display">0.00</span>' . ($before ? '' : $symbol) . '</span></div>';
-        echo '<div class="billnest-row billnest-total-row"><span>' . esc_html__('Total', 'billnest') . '</span><span>' . ($before ? $symbol : '') . '<span id="billnest-total-display">0.00</span>' . ($before ? '' : $symbol) . '</span></div>';
-        echo '<div class="billnest-row"><span>' . esc_html__('Paid', 'billnest') . '</span><span>' . ($before ? $symbol : '') . '<span id="billnest-paid-display">0.00</span>' . ($before ? '' : $symbol) . '</span></div>';
-        echo '<div class="billnest-row billnest-balance-row billnest-change" id="billnest-balance-row"><span id="billnest-balance-label">' . esc_html__('Change to Return', 'billnest') . '</span><span>' . ($before ? $symbol : '') . '<span id="billnest-balance-amount">0.00</span>' . ($before ? '' : $symbol) . '</span></div>';
+        $this->render_money_row(__('Subtotal', 'billnest'), 'billnest-subtotal', $symbol, $before);
+        $this->render_money_row(__('Discount', 'billnest'), 'billnest-discount-display', $symbol, $before, 'billnest-row', '', 'billnest-discount-label', '-');
+        $this->render_money_row(__('Total', 'billnest'), 'billnest-total-display', $symbol, $before, 'billnest-row billnest-total-row');
+        $this->render_money_row(__('Paid', 'billnest'), 'billnest-paid-display', $symbol, $before);
+        $this->render_money_row(__('Change to Return', 'billnest'), 'billnest-balance-amount', $symbol, $before, 'billnest-row billnest-balance-row billnest-change', 'billnest-balance-row', 'billnest-balance-label');
         echo '</div>';
 
         echo '<table class="form-table">';
@@ -230,19 +257,44 @@ class PosPage extends AdminPage
         );
     }
 
+    /**
+     * The form nonce is checked in handle_form_submission() before any of these readers run.
+     */
+    private function posted_text(string $key): string
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if (! isset($_POST[$key]) || ! is_scalar($_POST[$key])) {
+            return '';
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        return sanitize_text_field(wp_unslash((string) $_POST[$key]));
+    }
+
+    private function posted_array(string $key): array
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if (! isset($_POST[$key]) || ! is_array($_POST[$key])) {
+            return [];
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every field is sanitized by the callers
+        return wp_unslash($_POST[$key]);
+    }
+
     private function read_payment_lines(): array
     {
         $lines = [];
 
-        foreach ((array) ($_POST['payments'] ?? []) as $line) {
+        foreach ($this->posted_array('payments') as $line) {
             if (! is_array($line)) {
                 continue;
             }
 
             $lines[] = [
-                'method'    => sanitize_key(wp_unslash($line['method'] ?? '')),
+                'method'    => sanitize_key($line['method'] ?? ''),
                 'amount'    => floatval($line['amount'] ?? 0),
-                'reference' => sanitize_text_field(wp_unslash($line['reference'] ?? '')),
+                'reference' => sanitize_text_field($line['reference'] ?? ''),
             ];
         }
 
@@ -253,7 +305,7 @@ class PosPage extends AdminPage
     {
         $items = [];
 
-        foreach ((array) ($_POST['items'] ?? []) as $raw_item) {
+        foreach ($this->posted_array('items') as $raw_item) {
             if (! is_array($raw_item)) {
                 continue;
             }
@@ -270,32 +322,33 @@ class PosPage extends AdminPage
             ];
         }
 
-        $discount_type = sanitize_key(wp_unslash($_POST['discount_type'] ?? ''));
+        $discount_type = sanitize_key($this->posted_text('discount_type'));
 
         if (! in_array($discount_type, ['flat', 'percent'], true)) {
             $discount_type = '';
         }
 
         return [
-            'customer_id'    => absint($_POST['customer_id'] ?? 0),
+            'customer_id'    => absint($this->posted_text('customer_id')),
             'items'          => $items,
             'discount_type'  => $discount_type,
-            'discount_value' => $discount_type ? max(0, floatval($_POST['discount_value'] ?? 0)) : 0,
+            'discount_value' => $discount_type ? max(0, floatval($this->posted_text('discount_value'))) : 0,
             'payments'       => $this->read_payment_lines(),
         ];
     }
 
     private function handle_form_submission(): ?array
     {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the nonce is verified just below
         if (! isset($_POST['billnest_invoice_nonce'])) {
             return null;
         }
 
-        if (! wp_verify_nonce($_POST['billnest_invoice_nonce'], 'billnest_create_invoice')) {
+        if (! wp_verify_nonce($this->posted_text('billnest_invoice_nonce'), 'billnest_create_invoice')) {
             wp_die(esc_html__('Security check failed.', 'billnest'));
         }
 
-        $raw_items = $_POST['items'] ?? [];
+        $raw_items = $this->posted_array('items');
 
         if (empty($raw_items)) {
             return null;
@@ -305,6 +358,10 @@ class PosPage extends AdminPage
         $items        = [];
 
         foreach ($raw_items as $raw_item) {
+            if (! is_array($raw_item)) {
+                continue;
+            }
+
             $product_id = absint($raw_item['product_id'] ?? 0);
             $qty        = floatval($raw_item['qty'] ?? 0);
 
@@ -329,13 +386,13 @@ class PosPage extends AdminPage
             return null;
         }
 
-        $discount_type = sanitize_key(wp_unslash($_POST['discount_type'] ?? ''));
+        $discount_type = sanitize_key($this->posted_text('discount_type'));
 
         if (! in_array($discount_type, ['flat', 'percent'], true)) {
             $discount_type = null;
         }
 
-        $discount_value = $discount_type ? max(0, floatval($_POST['discount_value'] ?? 0)) : 0;
+        $discount_value = $discount_type ? max(0, floatval($this->posted_text('discount_value'))) : 0;
 
         if ($discount_type === 'percent') {
             $discount_value = min($discount_value, 100);
@@ -345,7 +402,7 @@ class PosPage extends AdminPage
 
         try {
             $invoice_id = $service->create_invoice([
-                'customer_id'     => absint($_POST['customer_id'] ?? 0) ?: null,
+                'customer_id'     => absint($this->posted_text('customer_id')) ?: null,
                 'discount_type'   => $discount_type,
                 'discount_value'  => $discount_value,
                 'payments'        => $this->read_payment_lines(),
@@ -367,6 +424,7 @@ class PosPage extends AdminPage
 
         return [
             'type'    => 'success',
+            /* translators: %d: the id of the invoice that was just saved. */
             'message' => sprintf(__('Invoice #%d created successfully.', 'billnest'), $invoice_id),
         ];
     }

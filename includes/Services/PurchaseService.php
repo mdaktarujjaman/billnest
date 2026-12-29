@@ -43,7 +43,7 @@ class PurchaseService
         $date = (string) ($data['purchase_date'] ?? '');
 
         if (! $this->is_valid_date($date)) {
-            throw new \InvalidArgumentException(__('Enter a valid purchase date.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Enter a valid purchase date.', 'billnest'));
         }
 
         $supplier_id = (int) ($data['supplier_id'] ?? 0);
@@ -52,7 +52,7 @@ class PurchaseService
             $supplier = $this->suppliers->get_by_id($supplier_id);
 
             if (! $supplier || $supplier->status !== 'active') {
-                throw new \InvalidArgumentException(__('Choose a valid supplier.', 'billnest'));
+                throw new \InvalidArgumentException(esc_html__('Choose a valid supplier.', 'billnest'));
             }
         }
 
@@ -63,7 +63,7 @@ class PurchaseService
         $paid  = round(array_sum(array_column($payments, 'amount')), 2);
 
         if ($paid - $total > self::EPSILON) {
-            throw new \InvalidArgumentException(__('The payments are more than the purchase total.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('The payments are more than the purchase total.', 'billnest'));
         }
 
         $due = round($total - $paid, 2);
@@ -73,7 +73,7 @@ class PurchaseService
         }
 
         if ($due > 0 && $supplier_id === 0) {
-            throw new \InvalidArgumentException(__('Choose a supplier to leave a balance, or pay the full amount.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Choose a supplier to leave a balance, or pay the full amount.', 'billnest'));
         }
 
         $cash = 0.0;
@@ -153,7 +153,7 @@ class PurchaseService
     private function prepare_lines(array $items): array
     {
         if (empty($items)) {
-            throw new \InvalidArgumentException(__('Add at least one product.', 'billnest'));
+            throw new \InvalidArgumentException(esc_html__('Add at least one product.', 'billnest'));
         }
 
         $lines = [];
@@ -167,15 +167,33 @@ class PurchaseService
             $product = $product_id > 0 ? $this->products->get_by_id($product_id) : null;
 
             if (! $product || $product->status !== 'active') {
-                throw new \InvalidArgumentException(sprintf(__('Line %d: choose an active product.', 'billnest'), $row));
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        /* translators: %d: the row number of the product line in the form. */
+                        esc_html__('Line %d: choose an active product.', 'billnest'),
+                        (int) $row
+                    )
+                );
             }
 
             if ($qty <= 0) {
-                throw new \InvalidArgumentException(sprintf(__('Line %d: the quantity must be above zero.', 'billnest'), $row));
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        /* translators: %d: the row number of the product line in the form. */
+                        esc_html__('Line %d: the quantity must be above zero.', 'billnest'),
+                        (int) $row
+                    )
+                );
             }
 
             if ($unit_cost <= 0) {
-                throw new \InvalidArgumentException(sprintf(__('Line %d: the unit cost must be above zero.', 'billnest'), $row));
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        /* translators: %d: the row number of the product line in the form. */
+                        esc_html__('Line %d: the unit cost must be above zero.', 'billnest'),
+                        (int) $row
+                    )
+                );
             }
 
             $lines[] = [
@@ -200,19 +218,43 @@ class PurchaseService
             $reference = trim((string) ($payment['reference'] ?? ''));
 
             if (! PaymentMethods::is_valid($method)) {
-                throw new \InvalidArgumentException(sprintf(__('Payment %d: choose a valid method.', 'billnest'), $row));
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        /* translators: %d: the row number of the payment line in the form. */
+                        esc_html__('Payment %d: choose a valid method.', 'billnest'),
+                        (int) $row
+                    )
+                );
             }
 
             if ($amount <= 0) {
-                throw new \InvalidArgumentException(sprintf(__('Payment %d: the amount must be above zero.', 'billnest'), $row));
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        /* translators: %d: the row number of the payment line in the form. */
+                        esc_html__('Payment %d: the amount must be above zero.', 'billnest'),
+                        (int) $row
+                    )
+                );
             }
 
             if (PaymentMethods::requires_reference($method) && $reference === '') {
-                throw new \InvalidArgumentException(sprintf(__('Payment %d: a reference is required for card and mobile payments.', 'billnest'), $row));
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        /* translators: %d: the row number of the payment line in the form. */
+                        esc_html__('Payment %d: a reference is required for card and mobile payments.', 'billnest'),
+                        (int) $row
+                    )
+                );
             }
 
             if (mb_strlen($reference) > self::MAX_REFERENCE) {
-                throw new \InvalidArgumentException(sprintf(__('Payment %d: the reference is too long.', 'billnest'), $row));
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        /* translators: %d: the row number of the payment line in the form. */
+                        esc_html__('Payment %d: the reference is too long.', 'billnest'),
+                        (int) $row
+                    )
+                );
             }
 
             $result[] = [

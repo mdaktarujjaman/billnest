@@ -173,7 +173,7 @@ class PurchaseListPage extends AdminPage
         foreach ($purchases as $purchase) {
             $view_url  = admin_url('admin.php?page=' . $this->get_slug() . '&action=view&id=' . $purchase->id);
             $due       = (float) $purchase->due_amount;
-            $due_class = $due > 0.004 ? ' class="billnest-cash-out-text"' : '';
+            $due_class = $due > 0.004 ? 'billnest-cash-out-text' : '';
 
             echo '<tr>';
             echo '<td>' . esc_html($purchase->purchase_no) . '</td>';
@@ -181,7 +181,7 @@ class PurchaseListPage extends AdminPage
             echo '<td>' . esc_html($purchase->supplier_name ?: __('No supplier', 'billnest')) . '</td>';
             echo '<td>' . esc_html($settings->format_amount((float) $purchase->total)) . '</td>';
             echo '<td>' . esc_html($settings->format_amount((float) $purchase->paid_amount)) . '</td>';
-            echo '<td' . $due_class . '>' . esc_html($settings->format_amount($due)) . '</td>';
+            echo '<td class="' . esc_attr($due_class) . '">' . esc_html($settings->format_amount($due)) . '</td>';
             echo '<td><a href="' . esc_url($view_url) . '">' . esc_html__('View', 'billnest') . '</a></td>';
             echo '</tr>';
         }

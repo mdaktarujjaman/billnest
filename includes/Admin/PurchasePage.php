@@ -58,17 +58,22 @@ class PurchasePage extends AdminPage
             wp_die(esc_html__('You do not have permission to access this page.', 'billnest'));
         }
 
-        $form  = $this->read_form();
+        $form  = $this->empty_form();
         $error = null;
 
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the nonce is verified on the next line
         if (isset($_POST['billnest_purchase_nonce'])) {
+            check_admin_referer('billnest_save_purchase', 'billnest_purchase_nonce');
+
+            $form  = $this->read_form();
             $error = $this->handle_submission($form);
         }
 
         echo '<div class="wrap">';
         echo '<h1>' . esc_html($this->get_title()) . '</h1>';
 
-        $saved = sanitize_text_field(wp_unslash($_GET['saved'] ?? ''));
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the purchase number is only shown, nothing is changed
+        $saved = isset($_GET['saved']) ? sanitize_text_field(wp_unslash($_GET['saved'])) : '';
 
         if ($saved !== '') {
             echo '<div class="notice notice-success is-dismissible"><p>' . esc_html(sprintf(
@@ -88,8 +93,23 @@ class PurchasePage extends AdminPage
         echo '</div>';
     }
 
+    private function empty_form(): array
+    {
+        return [
+            'supplier_id' => 0,
+            'date'        => '',
+            'remarks'     => '',
+            'items'       => [],
+            'payments'    => [],
+        ];
+    }
+
+    /**
+     * The form nonce is checked in render() before any of these readers run.
+     */
     private function field(string $key): string
     {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the callers sanitize the value
         $value = $_POST[$key] ?? '';
 
         return is_scalar($value) ? wp_unslash((string) $value) : '';
@@ -104,7 +124,13 @@ class PurchasePage extends AdminPage
 
     private function post_array(string $key): array
     {
-        return isset($_POST[$key]) && is_array($_POST[$key]) ? wp_unslash($_POST[$key]) : [];
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if (! isset($_POST[$key]) || ! is_array($_POST[$key])) {
+            return [];
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every field is sanitized by the callers
+        return wp_unslash($_POST[$key]);
     }
 
     private function read_form(): array
@@ -143,8 +169,6 @@ class PurchasePage extends AdminPage
 
     private function handle_submission(array $form): ?string
     {
-        check_admin_referer('billnest_save_purchase', 'billnest_purchase_nonce');
-
         try {
             $input       = $this->build_input($form);
             $purchase_no = (new PurchaseService())->create_purchase($input, get_current_user_id());
@@ -172,7 +196,13 @@ class PurchasePage extends AdminPage
             $line = $index + 1;
 
             if ($row['product_id'] === 0) {
-                throw new \InvalidArgumentException(sprintf(__('Line %d: choose a product from the list.', 'billnest'), $line));
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        /* translators: %d: the row number of the product line in the form. */
+                        esc_html__('Line %d: choose a product from the list.', 'billnest'),
+                        (int) $line
+                    )
+                );
             }
 
             $items[] = [
