@@ -39,11 +39,13 @@ class StockService
 
             if (round($qty, 4) - round($available, 4) > 0.0001) {
                 throw new \InvalidArgumentException(
-                    sprintf(
-                        'Not enough stock for "%s". Available: %s, requested: %s.',
-                        $product->name,
-                        $this->format_qty($available),
-                        $this->format_qty($qty)
+                    esc_html(
+                        sprintf(
+                            'Not enough stock for "%s". Available: %s, requested: %s.',
+                            $product->name,
+                            $this->format_qty($available),
+                            $this->format_qty($qty)
+                        )
                     )
                 );
             }
