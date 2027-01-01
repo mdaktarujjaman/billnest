@@ -67,7 +67,7 @@ class InvoiceRepository
                 LEFT JOIN {$wpdb->prefix}billnest_customers c ON i.customer_id = c.id
                 WHERE {$where}";
 
-        $row = $wpdb->get_row($args ? $wpdb->prepare($sql, $args) : $sql);
+        $row = $wpdb->get_row($wpdb->prepare($sql, $args));
 
         return $row ?: (object) [
             'invoice_count' => 0,
@@ -80,8 +80,8 @@ class InvoiceRepository
     {
         global $wpdb;
 
-        $where = ["i.status != 'cancelled'"];
-        $args  = [];
+        $where = ['i.status != %s'];
+        $args  = ['cancelled'];
 
         if (! empty($filters['status'])) {
             $where[] = 'i.status = %s';
